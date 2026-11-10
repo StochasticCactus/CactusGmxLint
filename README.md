@@ -9,7 +9,7 @@ soft-core settings. Tools like
 [physical_validation](https://github.com/shirtsgroup/physical_validation)
 check simulation *outputs*; CactusLint checks the *inputs*.
 
-> **Status:** early development, not usable yet.
+> **Status:** early development, not usable yet. See the [roadmap](ROADMAP.md).
 
 ## Planned scope
 
