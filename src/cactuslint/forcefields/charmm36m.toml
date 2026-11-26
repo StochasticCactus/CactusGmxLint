@@ -1,0 +1,102 @@
+# CHARMM36 / CHARMM36m (proteins, lipids, CGenFF ligands) as ported to GROMACS.
+# Numbers come from the GROMACS manual's CHARMM section and the CHARMM-GUI
+# GROMACS input generator, which both follow the CHARMM parameterization.
+
+[forcefield]
+id = "charmm36m"
+name = "CHARMM36m"
+family = "charmm"
+resolution = "atomistic"
+aliases = [
+    "charmm36m", "charmm36", "charmm", "c36", "c36m", "charmm36jul2022", "charmm36jul2021",
+    "charmm36feb2021", "charmm36mar2019", "charmm36nov2018", "cgenff", "charmmgui",
+]
+include_patterns = ["charmm36", "charmm"]
+summary = "rvdw 1.2 nm, force-switch from 1.0 nm, DispCorr = no, PME, h-bonds constraints, dt ≤ 2 fs"
+typical_compressibility = 4.5e-5
+water_models = ["tip3p", "tips3p", "tip3p_charmm"]
+
+[forcefield.defaults]
+nbfunc = [1]
+comb_rule = [2]
+gen_pairs = ["yes"]
+fudge_lj = [1.0]
+fudge_qq = [1.0]
+
+[references]
+gmx = "GROMACS reference manual, section 'Force fields in GROMACS → CHARMM' (recommended mdp settings)."
+lee2016 = "Lee J. et al., J. Chem. Theory Comput. 12, 405–413 (2016). CHARMM-GUI Input Generator for NAMD, GROMACS, AMBER, OpenMM, and CHARMM/OpenMM simulations using the CHARMM36 additive force field."
+huang2017 = "Huang J. et al., Nat. Methods 14, 71–73 (2017). CHARMM36m: an improved force field for folded and intrinsically disordered proteins."
+klauda2010 = "Klauda J. B. et al., J. Phys. Chem. B 114, 7830–7843 (2010). Update of the CHARMM all-atom additive force field for lipids."
+piggot2012 = "Piggot T. J., Piñeiro Á., Khalid S., J. Chem. Theory Comput. 8, 4593–4609 (2012). Molecular dynamics simulations of phosphatidylcholine membranes: a comparative force field study."
+
+[[expect]]
+id = "CL211"
+key = "vdw-modifier"
+equals = ["force-switch"]
+severity = "silent-error"
+why = "CHARMM36 Lennard-Jones parameters were fitted with a force switch between 1.0 and 1.2 nm. A potential-shift (the GROMACS default) changes the dispersion energy and, for membranes, the area per lipid."
+cite = ["gmx", "lee2016", "piggot2012"]
+
+[[expect]]
+id = "CL212"
+key = "rvdw"
+equals = ["1.2"]
+severity = "silent-error"
+why = "CHARMM36 uses a 1.2 nm Lennard-Jones cut-off. Shorter or longer cut-offs change lipid and protein properties because the force field has no dispersion correction to compensate."
+cite = ["gmx", "lee2016", "piggot2012"]
+
+[[expect]]
+id = "CL213"
+key = "rvdw-switch"
+equals = ["1.0"]
+severity = "silent-error"
+only_if = { "vdw-modifier" = ["force-switch"] }
+why = "The CHARMM force switch starts at 1.0 nm and ends at rvdw = 1.2 nm."
+cite = ["gmx", "lee2016"]
+
+[[expect]]
+id = "CL215"
+key = "coulombtype"
+equals = ["pme", "ewald", "p3m-ad"]
+fix = "PME"
+severity = "silent-error"
+why = "CHARMM36 charges were developed with Ewald-type long-range electrostatics (PME in practice). Reaction-field or plain cut-offs give wrong electrostatics."
+cite = ["gmx", "lee2016"]
+
+[[expect]]
+id = "CL216"
+key = "DispCorr"
+equals = ["no"]
+severity = "warning"
+when = ["!membrane"]
+why = "CHARMM36 was parameterized without a long-range dispersion correction; the GROMACS manual recommends DispCorr = no (only lipid monolayers need it)."
+cite = ["gmx", "klauda2010"]
+
+[[expect]]
+id = "CL216"
+key = "DispCorr"
+equals = ["no"]
+severity = "silent-error"
+when = ["membrane"]
+why = "CHARMM36 lipids were fitted without a long-range dispersion correction. EnerPres adds extra attraction and makes bilayers too condensed (wrong area per lipid). Only monolayers at an interface need it."
+cite = ["gmx", "klauda2010"]
+
+[[expect]]
+id = "CL218"
+key = "constraints"
+equals = ["h-bonds"]
+severity = "note"
+severity_for = { "all-bonds" = "warning", "h-angles" = "warning", "all-angles" = "warning" }
+stages = ["!em"]
+why = "CHARMM36 was parameterized with only bonds to hydrogen constrained (SHAKE on X–H bonds). Constraining all bonds removes flexibility the force field expects."
+cite = ["gmx", "lee2016"]
+
+[[expect]]
+id = "CL219"
+key = "vdwtype"
+equals = ["cut-off"]
+fix = "cut-off"
+severity = "warning"
+why = "Standard CHARMM36 uses a cut-off Lennard-Jones potential with a force switch. LJ-PME needs the separately parameterized CHARMM36/LJ-PME lipids."
+cite = ["gmx"]

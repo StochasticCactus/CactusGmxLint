@@ -1,0 +1,30 @@
+#include "forcefield.itp"
+#include "lig.itp"
+
+[ moleculetype ]
+SOL  2
+[ atoms ]
+  1  OT  1  SOL  OW   1  -0.834  15.9994
+  2  HT  1  SOL  HW1  1   0.417   1.008
+  3  HT  1  SOL  HW2  1   0.417   1.008
+[ settles ]
+  1  1  0.09572  0.15139
+
+[ moleculetype ]
+NA  1
+[ atoms ]
+  1  SOD  1  NA  NA  1  1.0  22.9898
+
+[ moleculetype ]
+CL  1
+[ atoms ]
+  1  CLA  1  CL  CL  1  -1.0  35.45
+
+[ system ]
+Test system
+
+[ molecules ]
+LIG  1
+SOL  3
+NA   1
+CL   1

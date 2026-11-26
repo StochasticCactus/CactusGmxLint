@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cactuslint"
+dynamic = ["version"]
+description = "A prickly linter for GROMACS simulation inputs (.mdp, .top, .gro, .ndx)"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "StochasticCactus" }]
+keywords = ["gromacs", "molecular dynamics", "linter", "mdp", "force field"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+dependencies = ["tomli>=1.1; python_version < '3.11'"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.4"]
+
+[project.scripts]
+CactusLint = "cactuslint.cli:main"
+cactuslint = "cactuslint.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/StochasticCactus/CactusLint"
+Issues = "https://github.com/StochasticCactus/CactusLint/issues"
+
+[tool.hatch.version]
+path = "src/cactuslint/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cactuslint"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "B905"]

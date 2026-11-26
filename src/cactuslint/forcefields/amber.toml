@@ -1,0 +1,92 @@
+# AMBER family: ff14SB, ff19SB, ff99SB-ILDN, GAFF/GAFF2 ligands, Lipid17/Lipid21.
+
+[forcefield]
+id = "amber"
+name = "AMBER (ff14SB / ff19SB / GAFF2 / Lipid21)"
+family = "amber"
+resolution = "atomistic"
+aliases = [
+    "amber", "amber14sb", "ff14sb", "amber19sb", "ff19sb", "amber99sbildn", "ff99sbildn",
+    "amber99sb", "ff99sb", "amber03", "amber94", "amber96", "amber99", "gaff", "gaff2",
+    "lipid14", "lipid17", "lipid21", "amberff14sb", "amberff19sb",
+]
+include_patterns = ["amber", "ff14sb", "ff19sb", "lipid21", "gaff"]
+summary = "PME, cut-offs ≈ 0.8–1.2 nm (1.0 typical), plain LJ cut-off, DispCorr = EnerPres, h-bonds constraints"
+typical_compressibility = 4.5e-5
+water_models = ["tip3p", "opc", "opc3", "tip4pew", "spce"]
+
+[forcefield.defaults]
+nbfunc = [1]
+comb_rule = [2]
+gen_pairs = ["yes"]
+fudge_lj = [0.5]
+fudge_qq = [0.8333]
+
+[references]
+maier2015 = "Maier J. A. et al., J. Chem. Theory Comput. 11, 3696–3713 (2015). ff14SB: improving the accuracy of protein side chain and backbone parameters from ff99SB."
+tian2020 = "Tian C. et al., J. Chem. Theory Comput. 16, 528–552 (2020). ff19SB: amino-acid-specific protein backbone parameters trained against quantum mechanics energy surfaces in solution."
+dickson2022 = "Dickson C. J., Walker R. C., Gould I. R., J. Chem. Theory Comput. 18, 1726–1736 (2022). Lipid21: complex lipid membrane simulations with AMBER."
+shirts2007 = "Shirts M. R. et al., J. Phys. Chem. B 111, 13052–13063 (2007). Accurate and efficient corrections for missing dispersion interactions in molecular simulations."
+
+[[expect]]
+id = "CL215"
+key = "coulombtype"
+equals = ["pme", "ewald", "p3m-ad"]
+fix = "PME"
+severity = "silent-error"
+why = "AMBER force fields are parameterized and validated with particle-mesh Ewald electrostatics."
+cite = ["maier2015", "tian2020"]
+
+[[expect]]
+id = "CL212"
+key = "rvdw"
+min = 0.8
+max = 1.2
+severity = "warning"
+why = "AMBER force fields were developed with 8–10 Å Lennard-Jones cut-offs plus a long-range dispersion correction. Outside 0.8–1.2 nm you are away from how they were validated."
+cite = ["maier2015", "shirts2007"]
+
+[[expect]]
+id = "CL214"
+key = "rcoulomb"
+min = 0.8
+severity = "warning"
+why = "AMBER simulations use an 8–10 Å direct-space cut-off for PME; shorter cut-offs need a finer PME grid to stay accurate."
+cite = ["maier2015"]
+
+[[expect]]
+id = "CL211"
+key = "vdw-modifier"
+equals = ["potential-shift", "potential-shift-verlet", "none"]
+fix = "Potential-shift"
+severity = "warning"
+why = "AMBER uses a plain truncated Lennard-Jones potential with an analytical dispersion correction. Force- or potential-switching (a CHARMM convention) removes attraction near the cut-off that the force field expects."
+cite = ["maier2015", "shirts2007"]
+
+[[expect]]
+id = "CL216"
+key = "DispCorr"
+equals = ["enerpres", "ener", "allenerpres", "allener"]
+fix = "EnerPres"
+severity = "warning"
+why = "AMBER (pmemd) applies a long-range dispersion correction to energy and pressure by default. Without it, densities come out ~1–2% low and NPT boxes shrink less than they should."
+cite = ["shirts2007", "dickson2022"]
+
+[[expect]]
+id = "CL218"
+key = "constraints"
+equals = ["h-bonds"]
+severity = "note"
+severity_for = { "all-bonds" = "warning", "h-angles" = "warning", "all-angles" = "warning" }
+stages = ["!em"]
+why = "AMBER production runs constrain only bonds to hydrogen (SHAKE, ntc = 2)."
+cite = ["maier2015"]
+
+[[expect]]
+id = "CL219"
+key = "vdwtype"
+equals = ["cut-off"]
+fix = "cut-off"
+severity = "warning"
+why = "AMBER force fields are not parameterized for LJ-PME."
+cite = ["maier2015"]
