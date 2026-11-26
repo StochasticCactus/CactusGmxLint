@@ -212,6 +212,20 @@ def _is_number(text: str) -> bool:
     return True
 
 
+def _is_library_file(path: str, top_dirs: tuple[str, ...]) -> bool:
+    """A force-field file (inside a *.ff folder or the GROMACS share/top folder), not the user's own."""
+    p = Path(path).resolve()
+    if any(parent.suffix == ".ff" for parent in p.parents):
+        return True
+    for d in top_dirs:
+        try:
+            p.relative_to(Path(d).resolve())
+            return True
+        except ValueError:
+            continue
+    return False
+
+
 class _Parser:
     def __init__(self, top: Topology, include_dirs: list[str]):
         self.top = top
@@ -221,6 +235,7 @@ class _Parser:
         self.seen_moleculetype = False
         self.defaults_count = 0
         self.depth = 0
+        self.preamble_reported: set[str] = set()
 
     # -- include resolution ------------------------------------------------
     def resolve(self, target: str, from_file: str) -> str | None:
@@ -405,9 +420,14 @@ class _Parser:
     def data_line(self, text: str, path: str, lineno: int) -> None:
         d = self.directive
         if d is None:
-            self.top.problems.append(
-                TopProblem("CL821", Severity.WARNING, f"Data before any [ directive ]: '{text[:40]}'.", path, lineno)
-            )
+            # grompp silently ignores text before the first directive (the force fields shipped with
+            # GROMACS start with a '*' banner). Mention it once per file, and only for the user's own files.
+            if path not in self.preamble_reported and not _is_library_file(path, self.top.gmx_top_dirs):
+                self.preamble_reported.add(path)
+                self.top.problems.append(
+                    TopProblem("CL821", Severity.NOTE,
+                               f"Text before the first [ directive ] is ignored by grompp: '{text[:40]}'.", path, lineno)
+                )
             return
         cols = text.split()
         if d == "defaults":

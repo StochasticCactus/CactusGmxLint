@@ -19,7 +19,15 @@ define("CL204", "plain-cutoff-coulomb", "Plain cut-off electrostatics", W,
        "wrong ion distributions). Use PME for atomistic systems.")
 define("CL205", "unsupported-verlet", "Interaction type not supported by the Verlet scheme", E,
        "The Verlet cut-off scheme only supports Cut-off, Reaction-field, PME and Ewald electrostatics, "
-       "Cut-off and PME van der Waals, and modifiers set with coulomb-modifier / vdw-modifier.")
+       "Cut-off and PME van der Waals, and modifiers set with coulomb-modifier / vdw-modifier. "
+       "vdwtype = switch / shift are the exception: grompp quietly replaces them with vdwtype = cut-off and "
+       "vdw-modifier = potential-switch / force-switch, so they are only a note.")
+define("CL224", "pbc-verlet", "Periodic boundary conditions not supported by the Verlet scheme", E,
+       "The Verlet scheme needs full periodic boundary conditions (pbc = xyz), or pbc = xy with two walls "
+       "(nwall = 2). grompp stops otherwise. For a non-periodic system use a large box with pbc = xyz.")
+define("CL225", "nstlist-verlet", "nstlist must be positive with the Verlet scheme", E,
+       "With the Verlet scheme the pair list is rebuilt every nstlist steps; nstlist = 0 or negative is refused "
+       "by grompp. The value has no effect on accuracy (the buffer is set automatically), so 10 is a safe choice.")
 define("CL206", "epsilon-r", "Screened electrostatics in an atomistic simulation", S,
        "epsilon-r scales down every Coulomb interaction. Atomistic force fields with explicit water need epsilon-r = 1.")
 define("CL207", "fourier-spacing", "PME grid is coarse", W,
@@ -47,6 +55,8 @@ define("CL223", "periodic-image", "Protein is close to its own periodic image", 
 
 _VERLET_COUL = {"cut-off", "reaction-field", "pme", "ewald"}
 _VERLET_VDW = {"cut-off", "pme"}
+# grompp: "Replacing vdwtype=Switch by the equivalent combination of vdwtype=Cut-off and vdw_modifier=Potential-switch"
+_VDW_REPLACED = {"switch": "potential-switch", "shift": "force-switch"}
 
 
 @rule("CL201", "group-scheme", "cutoff-scheme = group was removed", E)
@@ -69,15 +79,15 @@ def check_nonbonded(ctx):
             fixes = (ctx.fix("coulombtype", "PME"),)
         out.append(ctx.finding("CL205", f"coulombtype = {m.raw('coulombtype')} is not supported with the Verlet scheme.",
                                key="coulombtype", fixes=fixes, hint=None if fixes else "Use PME (atomistic) or reaction-field (Martini)."))
-    if vdw and vdw not in _VERLET_VDW:
-        fixes = ()
-        hint = "Use vdwtype = cut-off with vdw-modifier."
-        if vdw == "switch":
-            fixes = (ctx.fix("vdwtype", "cut-off"), ctx.fix("vdw-modifier", "potential-switch"))
-        elif vdw == "shift":
-            fixes = (ctx.fix("vdwtype", "cut-off"), ctx.fix("vdw-modifier", "force-switch"))
+    if vdw in _VDW_REPLACED:
+        modifier = _VDW_REPLACED[vdw]
+        out.append(ctx.finding("CL205", f"vdwtype = {m.raw('vdwtype')} is an old spelling: grompp replaces it with "
+                                        f"vdwtype = cut-off and vdw-modifier = {modifier}.",
+                               key="vdwtype", severity=N,
+                               fixes=(ctx.fix("vdwtype", "cut-off"), ctx.fix("vdw-modifier", modifier))))
+    elif vdw and vdw not in _VERLET_VDW:
         out.append(ctx.finding("CL205", f"vdwtype = {m.raw('vdwtype')} is not supported with the Verlet scheme.",
-                               key="vdwtype", fixes=fixes, hint=hint if not fixes else None))
+                               key="vdwtype", hint="Use vdwtype = cut-off with vdw-modifier."))
     cm = m.enum("coulomb-modifier")
     if cm in ("force-switch", "potential-switch", "exact-cutoff"):
         out.append(ctx.finding("CL205", f"coulomb-modifier = {m.raw('coulomb-modifier')} is not supported (only Potential-shift or None).",
@@ -135,7 +145,28 @@ def check_nonbonded(ctx):
             out.append(ctx.finding("CL208", f"verlet-buffer-tolerance = -1 and rlist = {rlist:g} is smaller than the cut-off {max(rc, rv):g}.",
                                    key="rlist", fixes=(ctx.fix("rlist", f"{max(rc, rv) + 0.1:g}"),)))
 
+    out.extend(_pbc_and_nstlist(ctx))
     out.extend(_box_checks(ctx, max(rc, rv)))
+    return out
+
+
+def _pbc_and_nstlist(ctx):
+    """Mirror grompp's Verlet-scheme checks on pbc and nstlist."""
+    m = ctx.mdp
+    out = []
+    pbc = m.enum("pbc")
+    nwall = m.int("nwall") or 0
+    if pbc == "no":
+        out.append(ctx.finding("CL224", "pbc = no is not supported with the Verlet scheme (grompp: 'only full pbc "
+                                        "or pbc=xy with walls is supported').", key="pbc",
+                               hint="Use pbc = xyz with a box large enough that the molecule never sees its image."))
+    elif pbc == "xy" and nwall < 2:
+        out.append(ctx.finding("CL224", f"pbc = xy needs two walls (nwall = 2) with the Verlet scheme; nwall = {nwall}.",
+                               key="pbc", hint="Use pbc = xyz, or set nwall = 2 with wall-type and wall-atomtype."))
+    nstlist = m.int("nstlist")
+    if nstlist is not None and nstlist <= 0 and (ctx.dynamics or ctx.minimization):
+        out.append(ctx.finding("CL225", f"nstlist = {nstlist}: the Verlet scheme needs nstlist > 0.", key="nstlist",
+                               fixes=(ctx.fix("nstlist", "10"),)))
     return out
 
 

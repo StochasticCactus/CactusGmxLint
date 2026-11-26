@@ -26,6 +26,7 @@ class Groups:
     groups: dict[str, list[int] | None] = field(default_factory=dict)
     problems: list[IndexProblem] = field(default_factory=list)
     natoms: int | None = None
+    authoritative: bool = True  # False: default groups guessed without the installed residuetypes.dat
 
     def find(self, name: str) -> str | None:
         """Case-insensitive lookup; returns the stored spelling."""
@@ -86,48 +87,60 @@ _BACKBONE = {"N", "CA", "C"}
 _MAINCHAIN = {"N", "CA", "C", "O", "O1", "O2", "OC1", "OC2", "OT", "OT1", "OT2", "OXT"}
 
 
-def default_groups(resnames: list[str], atomnames: list[str]) -> Groups:
-    """Rebuild the groups grompp/make_ndx create when no index file is given."""
+_BUILTIN_TYPE = {"protein": "Protein", "dna": "DNA", "rna": "RNA", "water": "Water", "ion": "Ion", "other": "Other"}
+
+
+def default_groups(resnames: list[str], atomnames: list[str], restypes: dict[str, str] | None = None) -> Groups:
+    """Rebuild the groups grompp/make_ndx create when no index file is given.
+
+    Follows GROMACS' analyse(): every residue gets the type listed for it in residuetypes.dat
+    (anything not listed is "Other"); types are visited in order of first appearance.
+    ``restypes`` (upper-case residue name -> type, from the installed residuetypes.dat) makes the
+    result match grompp exactly; without it a built-in table is used and the groups are a best guess.
+    """
     g = Groups(source="default groups", path=None, natoms=len(resnames))
+    g.authoritative = restypes is not None
     n = len(resnames)
     g.groups["System"] = list(range(n))
-    kinds = [residues.classify(r) for r in resnames]
-    protein = [i for i in range(n) if kinds[i] == "protein"]
-    if protein:
-        g.groups["Protein"] = protein
-        g.groups["Protein-H"] = [i for i in protein if not residues.is_hydrogen(atomnames[i], None)]
-        g.groups["C-alpha"] = [i for i in protein if atomnames[i] == "CA"]
-        g.groups["Backbone"] = [i for i in protein if atomnames[i] in _BACKBONE]
-        g.groups["MainChain"] = [i for i in protein if atomnames[i] in _MAINCHAIN]
-        g.groups["MainChain+Cb"] = [i for i in protein if atomnames[i] in _MAINCHAIN | {"CB"}]
-        g.groups["MainChain+H"] = [i for i in protein if atomnames[i] in _MAINCHAIN | {"H", "H1", "H2", "H3", "HN", "HT1", "HT2", "HT3"}]
-        g.groups["SideChain"] = [i for i in protein if atomnames[i] not in _MAINCHAIN | {"H", "H1", "H2", "H3", "HN", "HT1", "HT2", "HT3"}]
-        g.groups["SideChain-H"] = [i for i in g.groups["SideChain"] if not residues.is_hydrogen(atomnames[i], None)]
-        g.groups["Prot-Masses"] = protein
-        g.groups["non-Protein"] = [i for i in range(n) if kinds[i] != "protein"]
-    for kind, label in (("dna", "DNA"), ("rna", "RNA")):
+    if restypes is not None:
+        types = [restypes.get(r.strip().upper(), "Other") for r in resnames]
+    else:
+        types = [_BUILTIN_TYPE[residues.classify(r)] for r in resnames]
+    kinds = [t.lower() for t in types]
+    special = {"protein", "dna", "rna", "water"}
+    water_idx: list[int] = []
+    ion_idx: list[int] = []
+    for kind in dict.fromkeys(kinds):
         idx = [i for i in range(n) if kinds[i] == kind]
-        if idx:
+        label = types[idx[0]]
+        if kind == "protein":
+            protein = idx
+            g.groups["Protein"] = protein
+            g.groups["Protein-H"] = [i for i in protein if not residues.is_hydrogen(atomnames[i], None)]
+            g.groups["C-alpha"] = [i for i in protein if atomnames[i] == "CA"]
+            g.groups["Backbone"] = [i for i in protein if atomnames[i] in _BACKBONE]
+            g.groups["MainChain"] = [i for i in protein if atomnames[i] in _MAINCHAIN]
+            g.groups["MainChain+Cb"] = [i for i in protein if atomnames[i] in _MAINCHAIN | {"CB"}]
+            g.groups["MainChain+H"] = [i for i in protein if atomnames[i] in _MAINCHAIN | {"H", "H1", "H2", "H3", "HN", "HT1", "HT2", "HT3"}]
+            g.groups["SideChain"] = [i for i in protein if atomnames[i] not in _MAINCHAIN | {"H", "H1", "H2", "H3", "HN", "HT1", "HT2", "HT3"}]
+            g.groups["SideChain-H"] = [i for i in g.groups["SideChain"] if not residues.is_hydrogen(atomnames[i], None)]
+            g.groups["Prot-Masses"] = protein
+            if len(protein) < n:
+                g.groups["non-Protein"] = [i for i in range(n) if kinds[i] != "protein"]
+        elif kind == "water":
+            water_idx = idx
             g.groups[label] = idx
-    other = [i for i in range(n) if kinds[i] == "other"]
-    if other:
-        g.groups["Other"] = other
-        by_res: dict[str, list[int]] = {}
-        for i in other:
-            by_res.setdefault(resnames[i], []).append(i)
-        for r, idx in by_res.items():
-            g.groups.setdefault(r, idx)
-    water = [i for i in range(n) if kinds[i] == "water"]
-    ions = [i for i in range(n) if kinds[i] == "ion"]
-    if water:
-        g.groups["Water"] = water
-        for r in dict.fromkeys(resnames[i] for i in water):
-            g.groups.setdefault(r, [i for i in water if resnames[i] == r])
-        g.groups["non-Water"] = [i for i in range(n) if kinds[i] != "water"]
-    if ions:
-        g.groups["Ion"] = ions
-        for r in dict.fromkeys(resnames[i] for i in ions):
-            g.groups.setdefault(r, [i for i in ions if resnames[i] == r])
-    if water and ions:
-        g.groups["Water_and_ions"] = sorted(water + ions)
+            g.groups.setdefault("SOL", idx)  # grompp always adds 'SOL', whatever the water residue is called
+            if len(idx) < n:
+                g.groups["non-Water"] = [i for i in range(n) if kinds[i] != "water"]
+        elif kind == "ion":
+            ion_idx = idx
+            g.groups[label] = idx
+        else:
+            g.groups.setdefault(label, idx)
+            # analyse_other: one group per residue name that is not protein, nucleic acid or water
+            for r in dict.fromkeys(resnames[i] for i in range(n) if kinds[i] not in special):
+                g.groups.setdefault(r, [i for i in range(n) if resnames[i] == r])
+    if water_idx and ion_idx:
+        g.groups["Water_and_ions"] = sorted(water_idx + ion_idx)
     return g

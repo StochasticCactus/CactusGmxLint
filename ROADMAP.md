@@ -5,7 +5,7 @@ built for `.mdp` files (the data model, rules, force-field profiles, CLI and CI)
 gets reused when AMBER and NAMD are added, so those become "just another parser
 plus rules."
 
-> **Status (v0.1.0):** GROMACS `.mdp`, `.top`, `.gro`/`.pdb` and `.ndx` checks are implemented: 146 rules, 5 force-field profiles, four colored levels, pipelines and window sets, a `cactuslint.cfg` project file and `--fix`. See the [README](README.md) and [docs/rules.md](docs/rules.md). Text output is the default; `--format json` and `--format github` exist, SARIF does not yet. The CLI uses grompp-style flags (`CactusLint -f md.mdp --ff charmm36m`) instead of a `check` subcommand, and the four levels are note / warning / error / silent error.
+> **Status (v0.1.0):** GROMACS `.mdp`, `.top`, `.gro`/`.pdb` and `.ndx` checks are implemented: 152 rules, 5 force-field profiles, four colored levels, pipelines and window sets, a `cactuslint.cfg` project file and `--fix`. See the [README](README.md) and [docs/rules.md](docs/rules.md). Text output is the default; `--format json` and `--format github` exist, SARIF does not yet. The CLI uses grompp-style flags (`CactusLint -f md.mdp --ff charmm36m`) instead of a `check` subcommand, and the four levels are note / warning / error / silent error.
 
 **MVP (v0.1) = GROMACS only, about 10 rules, 2–3 force-field profiles, a working
 CLI.** Ship that before adding anything else.

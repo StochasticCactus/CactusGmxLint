@@ -34,8 +34,9 @@ define("CL808", "net-charge", "System is not neutral", N,
 define("CL809", "forcefield-mismatch", "The force field you named doesn't match the topology", S,
        "CactusLint checked your .mdp against one force field, but the topology was built with another. "
        "Either --ff is wrong or the topology includes the wrong force field.")
-define("CL810", "posres-no-effect", "define -DPOSRES has no effect", W,
-       "The .mdp defines a position-restraint macro, but no #ifdef in the topology uses it, so nothing is restrained.")
+define("CL810", "posres-no-effect", "define -DPOSRES has no effect", E,
+       "The .mdp defines a position-restraint macro, but no #ifdef in the topology uses it, so nothing is restrained. "
+       "Since GROMACS 2022 grompp warns about unused -D macros, so it needs -maxwarn.")
 define("CL811", "posres-production", "Position restraints in production", W,
        "Production runs normally have no position restraints. Check the define line.")
 define("CL812", "posres-index", "Position restraint refers to a non-existent atom", E,
@@ -57,7 +58,14 @@ define("CL819", "structure-file", "Problem in the structure file", E, "The coord
 define("CL820", "energygrps", "energygrps set", N,
        "Energy groups are not supported on GPUs: mdrun computes the non-bonded interactions on the CPU, "
        "which is much slower. Remove energygrps for production; compute group energies later with gmx mdrun -rerun.")
-define("CL821", "topology-syntax", "Topology could not be read cleanly", W, "A line or directive in the topology is malformed.")
+define("CL821", "topology-syntax", "Topology could not be read cleanly", W,
+       "A line or directive in the topology is malformed. Text before the first [ directive ] of a file is ignored "
+       "by grompp (force fields shipped with GROMACS start with a '*' banner), so that is only a note, and only for "
+       "your own files.")
+define("CL823", "net-charge-ewald", "Net charge with Ewald electrostatics", E,
+       "grompp warns (so it needs -maxwarn) when a system with a net charge (above 1e-4 e) uses PME or Ewald: the "
+       "uniform neutralizing background can cause artifacts, e.g. ions moving into low-dielectric regions. "
+       "Add counter-ions (gmx genion -neutral).")
 define("CL822", "index-file", "Problem in the index file", W, "The index file could not be read cleanly.")
 
 GROUP_KEYS = ["tc-grps", "comm-grps", "energygrps", "freezegrps", "compressed-x-grps", "energygrp-excl",
@@ -266,23 +274,35 @@ def check_groups(ctx):
             if groups.find(name) is None:
                 available = ", ".join(list(groups.groups)[:14]) + (" …" if len(groups.groups) > 14 else "")
                 if groups.is_default:
-                    out.append(ctx.finding("CL815", f"{m.written_key(key)} uses group '{name}', which is not one of the default groups ({available}).",
-                                           key=key, severity=W,
-                                           hint="If you made it with gmx make_ndx, pass the index file with -n. Group names are case-insensitive."))
+                    exact = groups.authoritative
+                    out.append(ctx.finding("CL815", f"{m.written_key(key)} uses group '{name}', which is not one of the default groups ({available})"
+                                           + (": without an index file (-n) grompp stops." if exact else "."),
+                                           key=key, severity=E if exact else W,
+                                           hint="If you made it with gmx make_ndx, pass the index file with -n. Group names are case-insensitive."
+                                                + ("" if exact else " (Default groups guessed without GROMACS' residuetypes.dat.)")))
                 else:
                     out.append(ctx.finding("CL815", f"{m.written_key(key)} uses group '{name}', which is not in {Path(groups.path).name} ({available}).",
                                            key=key))
         out.extend(_tc_coverage(ctx, groups))
     if m.is_set("energygrps") and ctx.dynamics and ctx.production:
         out.append(ctx.finding("CL820", f"energygrps = {m.raw('energygrps')} in a production run.", key="energygrps"))
+    out.extend(_net_charge_ewald(ctx))
     # posres macro usage
     top = ctx.topology
     if top is not None and ctx.posres_defined:
         used = {n.upper() for n in top.ifdef_names}
-        missing = [d for d in ctx.mdp.defines() if d.upper().startswith("POSRE") and d.upper() not in used]
-        if missing and not any(mt.posres for mt in top.moleculetypes.values()):
-            out.append(ctx.finding("CL810", f"define = {m.raw('define')}, but the topology never checks #ifdef {missing[0]}: nothing is restrained.",
-                                   key="define"))
+        values = ctx.mdp.define_values()
+        nothing = not any(mt.posres for mt in top.moleculetypes.values())
+        # A macro with a value (-DPOSRES_FC_BB=400, CHARMM-GUI) is used by substitution inside the restraint
+        # files, which we don't track: only flag it when nothing is restrained at all.
+        missing = [d for d in ctx.mdp.defines() if d.upper().startswith("POSRE") and d.upper() not in used
+                   and (nothing or not values.get(d))]
+        if missing:
+            warns = ctx.gmx >= (2022, 0)
+            out.append(ctx.finding("CL810", f"define = {m.raw('define')}, but the topology never checks #ifdef {missing[0]}"
+                                   + (": nothing is restrained." if nothing else ".")
+                                   + (" grompp warns about the unused macro, so it needs -maxwarn." if warns else ""),
+                                   key="define", severity=E if warns else W))
     if ctx.posres_defined and ctx.production and ctx.dynamics and "umbrella" not in ctx.protocols:
         active = True
         if top is not None:
@@ -326,3 +346,15 @@ def _tc_coverage(ctx, groups):
     if double:
         out.append(ctx.finding("CL816", f"{double:,} atom(s) are in more than one of the tc-grps ({' '.join(tc)}).", key="tc-grps"))
     return out
+
+
+def _net_charge_ewald(ctx):
+    top = ctx.topology
+    if top is None or not top.molecules or ctx.mdp.enum("coulombtype") not in ("pme", "ewald", "p3m-ad"):
+        return []
+    total = top.total_charge()
+    if total is None or abs(total) <= 1e-4:
+        return []
+    return [ctx.finding("CL823", f"The system has a net charge of {total:+.4g} e and coulombtype = {ctx.mdp.raw('coulombtype')}: "
+                                 "grompp warns, so it needs -maxwarn.", key="coulombtype",
+                        hint="Neutralize with gmx genion -neutral (or fix the charges if the total is not a whole number).")]

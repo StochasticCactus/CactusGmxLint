@@ -93,7 +93,7 @@ def test_groups_default_and_index(lint, system):
     text = GOOD_CHARMM.replace("tc-grps = System", "tc-grps = Protein Non-Protein").replace("tau-t = 1.0", "tau-t = 1.0 1.0").replace("ref-t = 300", "ref-t = 300 300")
     _, f = lint(text, forcefield="charmm36m", **files(system))
     g = by_rule(f, "CL815")
-    assert g and g[0].severity is Severity.WARNING  # default groups: only a warning
+    assert g and g[0].severity is Severity.WARNING  # default groups guessed without residuetypes.dat: a warning
     _, f = lint(text, forcefield="charmm36m", index=str(system / "index.ndx"), **files(system))
     assert by_rule(f, "CL815")[0].severity is Severity.ERROR
 

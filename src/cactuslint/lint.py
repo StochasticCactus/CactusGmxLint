@@ -240,13 +240,14 @@ class Run:
             return self.index
         if not self._default_groups_done:
             self._default_groups_done = True
+            restypes = residues.installed_residuetypes() if self.options.detect_gromacs else None
             if self.structure and self.structure.natoms:
-                self._default_groups = default_groups(self.structure.resname, self.structure.atomname)
+                self._default_groups = default_groups(self.structure.resname, self.structure.atomname, restypes)
             else:
                 top = self.topology_for(mdp)
                 if top is not None and top.natoms:
                     names = [(a.resname, a.name) for _, a in top.iter_atoms()]
-                    self._default_groups = default_groups([r for r, _ in names], [a for _, a in names])
+                    self._default_groups = default_groups([r for r, _ in names], [a for _, a in names], restypes)
         return self._default_groups
 
     def system_sims(self, top: Topology | None) -> set[str]:
