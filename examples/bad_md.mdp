@@ -1,0 +1,27 @@
+; Production run with several classic mistakes
+title           = oops
+integrator      = md
+dt              = 0.002
+nsteps          = 5e7
+tcoupl          = berendsen
+tc-grps         = Protein Non-Protein
+tau_t           = 0.1
+ref_t           = 310 310
+pcoupl          = Parrinello-Rahman
+pcoupltype      = isotropic
+tau_p           = 2.0
+ref_p           = 1.0
+compressibility = 4.5e-5
+constraints     = h-bonds
+cutoff-scheme   = Verlet
+coulombtype     = PME
+rcoulomb        = 1.2
+vdwtype         = cut-off
+vdw-modifer     = force-switch
+rvdw            = 1.2
+rvdw_switch     = 1.0
+DispCorr        = EnerPres
+nstxout-compressed = 5000
+gen_vel         = yes
+continuation    = yes
+tcoupl          = v-rescale

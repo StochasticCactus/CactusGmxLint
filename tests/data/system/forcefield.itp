@@ -1,0 +1,13 @@
+; Minimal CHARMM-like force field for tests
+[ defaults ]
+; nbfunc  comb-rule  gen-pairs  fudgeLJ  fudgeQQ
+  1        2          yes        1.0      1.0
+
+[ atomtypes ]
+; name  at.num  mass     charge  ptype  sigma     epsilon
+  CT3   6       12.011   0.000   A      0.367     0.326
+  HA3   1       1.008    0.000   A      0.239     0.100
+  OT    8       15.9994  0.000   A      0.315     0.636
+  HT    1       1.008    0.000   A      0.040     0.192
+  SOD   11      22.9898  0.000   A      0.251     0.196
+  CLA   17      35.45    0.000   A      0.404     0.628

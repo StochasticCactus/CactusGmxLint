@@ -1,0 +1,109 @@
+# Martini 3 coarse-grained force field.
+# Settings follow the "Martini straight" recommendations used for Martini 3.
+
+[forcefield]
+id = "martini3"
+name = "Martini 3"
+family = "martini"
+resolution = "coarse-grained"
+aliases = ["martini3", "martini", "m3", "martini30", "martiniv3", "martini300"]
+include_patterns = ["martini"]
+summary = "reaction-field with epsilon-r = 15, cut-offs 1.1 nm, potential-shift, dt = 20 fs, DispCorr = no"
+typical_compressibility = 3e-4
+water_models = ["w"]
+
+[forcefield.defaults]
+nbfunc = [1]
+comb_rule = [1, 2]
+
+[references]
+souza2021 = "Souza P. C. T. et al., Nat. Methods 18, 382–388 (2021). Martini 3: a general purpose force field for coarse-grained molecular dynamics."
+dejong2016 = "de Jong D. H., Baoukina S., Ingólfsson H. I., Marrink S. J., Comput. Phys. Commun. 199, 1–7 (2016). Martini straight: boosting performance using a shorter cutoff and GPUs."
+kim2023 = "Kim H., Fábián B., Hummer G., J. Chem. Theory Comput. 19, 8919–8929 (2023). Neighbor list artifacts in molecular dynamics simulations."
+
+[[expect]]
+id = "CL217"
+key = "epsilon-r"
+equals = ["15"]
+severity = "silent-error"
+why = "Martini 3 screens electrostatics with a relative dielectric constant of 15. With epsilon-r = 1 charged beads interact 15× too strongly."
+cite = ["souza2021", "dejong2016"]
+
+[[expect]]
+id = "CL215"
+key = "coulombtype"
+equals = ["reaction-field"]
+fix = "reaction-field"
+severity = "warning"
+why = "Martini 3 was parameterized with reaction-field electrostatics (epsilon-rf = 0, i.e. infinity). PME is sometimes used, but then your system differs from the parameterization."
+cite = ["souza2021", "dejong2016"]
+
+[[expect]]
+id = "CL217"
+key = "epsilon-rf"
+equals = ["0"]
+severity = "warning"
+only_if = { "coulombtype" = ["reaction-field"] }
+why = "Martini uses epsilon-rf = 0 (an infinite reaction-field dielectric)."
+cite = ["dejong2016"]
+
+[[expect]]
+id = "CL212"
+key = "rvdw"
+equals = ["1.1"]
+severity = "silent-error"
+why = "Martini 3 bead interactions were tuned with a 1.1 nm cut-off; other cut-offs shift partitioning free energies and phase behaviour."
+cite = ["souza2021", "dejong2016"]
+
+[[expect]]
+id = "CL214"
+key = "rcoulomb"
+equals = ["1.1"]
+severity = "warning"
+only_if = { "coulombtype" = ["reaction-field"] }
+why = "Martini uses the same 1.1 nm cut-off for reaction-field electrostatics."
+cite = ["dejong2016"]
+
+[[expect]]
+id = "CL211"
+key = "vdw-modifier"
+equals = ["potential-shift", "potential-shift-verlet"]
+fix = "Potential-shift"
+severity = "silent-error"
+why = "Martini 3 uses a potential-shifted Lennard-Jones potential at 1.1 nm. A force switch removes attraction the bead types depend on."
+cite = ["dejong2016"]
+
+[[expect]]
+id = "CL219"
+key = "vdwtype"
+equals = ["cut-off"]
+fix = "cut-off"
+severity = "silent-error"
+why = "Martini bead interactions are defined with a cut-off Lennard-Jones potential."
+cite = ["dejong2016"]
+
+[[expect]]
+id = "CL216"
+key = "DispCorr"
+equals = ["no"]
+severity = "warning"
+why = "Martini is parameterized without a long-range dispersion correction."
+cite = ["souza2021"]
+
+[[expect]]
+id = "CL221"
+key = "dt"
+max = 0.03
+severity = "warning"
+stages = ["!em"]
+why = "Martini 3 is validated with a 20 fs time step. Steps above 30 fs give poor energy conservation and can break constraints in small molecules."
+cite = ["souza2021"]
+
+[[expect]]
+id = "CL221"
+key = "dt"
+min = 0.01
+severity = "note"
+stages = ["!em"]
+why = "A time step below 10 fs is unusually small for Martini: correct, but slow. Production Martini 3 runs use 20 fs (small steps are fine for the first equilibration)."
+cite = ["souza2021"]

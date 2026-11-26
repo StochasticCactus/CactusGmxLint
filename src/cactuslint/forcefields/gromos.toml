@@ -1,0 +1,75 @@
+# GROMOS united-atom force fields (54A7, 53A6, 43A1, ...).
+
+[forcefield]
+id = "gromos"
+name = "GROMOS (54A7 / 53A6)"
+family = "gromos"
+resolution = "atomistic"
+aliases = [
+    "gromos", "gromos54a7", "54a7", "gromos53a6", "53a6", "gromos53a5", "53a5", "gromos43a1",
+    "43a1", "gromos43a2", "gromos45a3", "45a3", "gromos54b7", "54b7", "atb",
+]
+include_patterns = ["gromos"]
+summary = "1.4 nm cut-offs, reaction-field (epsilon-rf ≈ 62) or PME, all-bonds constraints, SPC water"
+typical_compressibility = 4.5e-5
+water_models = ["spc", "spce"]
+notices = [
+    "GROMOS was parameterized with a twin-range (0.8/1.4 nm) cut-off scheme that GROMACS no longer has. With single-range Verlet cut-offs some properties (density, area per lipid) can differ slightly from the published values, so compare against reference data for your property of interest.",
+]
+
+[forcefield.defaults]
+nbfunc = [1]
+comb_rule = [1]
+gen_pairs = ["no"]
+fudge_lj = [1.0]
+fudge_qq = [1.0]
+
+[references]
+gmx = "GROMACS reference manual, section 'Force fields in GROMACS → GROMOS'."
+schmid2011 = "Schmid N. et al., Eur. Biophys. J. 40, 843–856 (2011). Definition and testing of the GROMOS force-field versions 54A7 and 54B7."
+oostenbrink2004 = "Oostenbrink C. et al., J. Comput. Chem. 25, 1656–1676 (2004). A biomolecular force field based on the free enthalpy of hydration and solvation: GROMOS 53A5 and 53A6."
+
+[[expect]]
+id = "CL212"
+key = "rvdw"
+equals = ["1.4"]
+severity = "warning"
+why = "GROMOS uses a 1.4 nm long-range cut-off for Lennard-Jones interactions; shorter cut-offs lose attraction the force field was fitted with."
+cite = ["gmx", "schmid2011", "oostenbrink2004"]
+
+[[expect]]
+id = "CL214"
+key = "rcoulomb"
+min = 1.4
+severity = "warning"
+only_if = { "coulombtype" = ["reaction-field"] }
+why = "With reaction-field electrostatics GROMOS uses a 1.4 nm cut-off."
+cite = ["schmid2011"]
+
+[[expect]]
+id = "CL217"
+key = "epsilon-rf"
+min = 50
+max = 80
+severity = "note"
+only_if = { "coulombtype" = ["reaction-field"] }
+why = "GROMOS reaction-field simulations use a dielectric of about 61–62 beyond the cut-off (the value for SPC water)."
+cite = ["schmid2011", "oostenbrink2004"]
+
+[[expect]]
+id = "CL218"
+key = "constraints"
+equals = ["all-bonds"]
+severity = "note"
+stages = ["!em"]
+why = "GROMOS force fields were parameterized with all bond lengths constrained (SHAKE on all bonds)."
+cite = ["schmid2011"]
+
+[[expect]]
+id = "CL219"
+key = "vdwtype"
+equals = ["cut-off"]
+fix = "cut-off"
+severity = "warning"
+why = "GROMOS is not parameterized for LJ-PME."
+cite = ["schmid2011"]

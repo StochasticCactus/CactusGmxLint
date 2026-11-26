@@ -1,0 +1,79 @@
+# OPLS-AA and OPLS-AA/M (with LigParGen ligands).
+
+[forcefield]
+id = "opls"
+name = "OPLS-AA/M"
+family = "opls"
+resolution = "atomistic"
+aliases = ["opls", "oplsaa", "oplsaam", "oplsaa/m", "oplsm", "ligpargen", "opls2005"]
+include_patterns = ["oplsaa", "opls"]
+summary = "PME, cut-offs ≈ 1.0–1.4 nm, geometric combination rule, DispCorr = EnerPres, h-bonds constraints"
+typical_compressibility = 4.5e-5
+water_models = ["tip4p", "tip3p", "tip4pew", "spce", "tip5p"]
+
+[forcefield.defaults]
+nbfunc = [1]
+comb_rule = [3]
+gen_pairs = ["yes"]
+fudge_lj = [0.5]
+fudge_qq = [0.5]
+
+[references]
+jorgensen1996 = "Jorgensen W. L., Maxwell D. S., Tirado-Rives J., J. Am. Chem. Soc. 118, 11225–11236 (1996). Development and testing of the OPLS all-atom force field."
+robertson2015 = "Robertson M. J., Tirado-Rives J., Jorgensen W. L., J. Chem. Theory Comput. 11, 3499–3509 (2015). Improved peptide and protein torsional energetics with the OPLS-AA force field (OPLS-AA/M)."
+shirts2007 = "Shirts M. R. et al., J. Phys. Chem. B 111, 13052–13063 (2007). Accurate and efficient corrections for missing dispersion interactions in molecular simulations."
+
+[[expect]]
+id = "CL215"
+key = "coulombtype"
+equals = ["pme", "ewald", "p3m-ad"]
+fix = "PME"
+severity = "silent-error"
+why = "OPLS-AA/M is validated with Ewald-type long-range electrostatics; cut-off or reaction-field electrostatics change liquid and protein properties."
+cite = ["robertson2015"]
+
+[[expect]]
+id = "CL212"
+key = "rvdw"
+min = 0.9
+max = 1.4
+severity = "warning"
+why = "OPLS liquid properties were fitted with Lennard-Jones cut-offs of roughly 1.0–1.5 nm combined with a long-range dispersion correction."
+cite = ["jorgensen1996", "shirts2007"]
+
+[[expect]]
+id = "CL216"
+key = "DispCorr"
+equals = ["enerpres", "ener", "allenerpres", "allener"]
+fix = "EnerPres"
+severity = "warning"
+why = "OPLS densities and heats of vaporization were fitted with a long-range dispersion correction. Without it, densities come out too low."
+cite = ["jorgensen1996", "shirts2007"]
+
+[[expect]]
+id = "CL211"
+key = "vdw-modifier"
+equals = ["potential-shift", "potential-shift-verlet", "none"]
+fix = "Potential-shift"
+severity = "note"
+why = "OPLS uses a truncated Lennard-Jones potential with a dispersion correction; switching functions are not part of the GROMACS OPLS-AA/M parameterization."
+cite = ["jorgensen1996"]
+
+[[expect]]
+id = "CL218"
+key = "constraints"
+equals = ["h-bonds"]
+severity = "note"
+severity_for = { "all-bonds" = "warning", "h-angles" = "warning", "all-angles" = "warning" }
+stages = ["!em"]
+why = "OPLS-AA/M simulations usually constrain only bonds to hydrogen."
+cite = ["robertson2015"]
+
+[[expect]]
+id = "CL219"
+key = "vdwtype"
+equals = ["cut-off"]
+fix = "cut-off"
+severity = "warning"
+why = "OPLS-AA/M is not parameterized for LJ-PME."
+cite = ["robertson2015"]

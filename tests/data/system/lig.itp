@@ -1,0 +1,19 @@
+[ moleculetype ]
+; name nrexcl
+  LIG  3
+
+[ atoms ]
+;  nr type resnr res atom cgnr charge  mass
+   1   CT3  1    LIG  C1   1    -0.27   12.011
+   2   HA3  1    LIG  H11  1     0.09    1.008
+   3   HA3  1    LIG  H12  1     0.09    1.008
+   4   HA3  1    LIG  H13  1     0.09    1.008
+
+[ bonds ]
+  1 2 1
+  1 3 1
+  1 4 1
+
+#ifdef POSRES
+#include "posre_lig.itp"
+#endif

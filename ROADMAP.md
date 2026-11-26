@@ -5,6 +5,8 @@ built for `.mdp` files (the data model, rules, force-field profiles, CLI and CI)
 gets reused when AMBER and NAMD are added, so those become "just another parser
 plus rules."
 
+> **Status (v0.1.0):** GROMACS `.mdp`, `.top`, `.gro`/`.pdb` and `.ndx` checks are implemented: 146 rules, 5 force-field profiles, four colored levels, pipelines and window sets, a `cactuslint.cfg` project file and `--fix`. See the [README](README.md) and [docs/rules.md](docs/rules.md). Text output is the default; `--format json` and `--format github` exist, SARIF does not yet. The CLI uses grompp-style flags (`CactusLint -f md.mdp --ff charmm36m`) instead of a `check` subcommand, and the four levels are note / warning / error / silent error.
+
 **MVP (v0.1) = GROMACS only, about 10 rules, 2–3 force-field profiles, a working
 CLI.** Ship that before adding anything else.
 
@@ -12,35 +14,35 @@ CLI.** Ship that before adding anything else.
 
 ## Phase 0: Project skeleton
 
-- [ ] Create a `src/` layout: `src/cactuslint/`, `tests/`, `pyproject.toml`
-- [ ] Use a standard build backend in `pyproject.toml` (**hatchling** or setuptools)
-- [ ] Add an `environment.yml` using the conda-forge channel, with Python, pytest, ruff and pre-commit
+- [x] Create a `src/` layout: `src/cactuslint/`, `tests/`, `pyproject.toml`
+- [x] Use a standard build backend in `pyproject.toml` (**hatchling** or setuptools)
+- [x] Add an `environment.yml` using the conda-forge channel, with Python, pytest, ruff and pre-commit
 - [ ] Optionally, add an `environment-integration.yml` that also installs `gromacs` and `ambertools` for the real-program checks
-- [ ] Install into the env in editable mode: `pip install -e . --no-deps`
-- [ ] Set up `pytest`, with a first test that just imports the package
+- [x] Install into the env in editable mode: `pip install -e . --no-deps`
+- [x] Set up `pytest`, with a first test that just imports the package
 - [ ] Set up `ruff` (linting and formatting) and `pre-commit`
-- [ ] Add a GitHub Actions workflow using `conda-incubator/setup-miniconda` or `mamba-org/setup-micromamba` to test Python 3.10–3.13
-- [ ] Add an SPDX license header convention (`# SPDX-License-Identifier: GPL-3.0-or-later`) and a short `CONTRIBUTING.md`
+- [x] Add a GitHub Actions workflow using `conda-incubator/setup-miniconda` or `mamba-org/setup-micromamba` to test Python 3.10–3.13
+- [x] Add an SPDX license header convention (`# SPDX-License-Identifier: GPL-3.0-or-later`) and a short `CONTRIBUTING.md`
 
 > You'll learn: modern Python packaging. This phase looks boring, but it pays off for the rest of the project.
 
 ## Phase 1: Parse `.mdp` files
 
-- [ ] Read `key = value` lines and strip `;` comments
-- [ ] Normalize keys: `-` and `_` are equivalent, and keys are case-insensitive (`tau-t` == `tau_t`)
-- [ ] Handle values that hold several numbers (`tau_t = 0.1 0.1`, `ref_t = 300 300`)
-- [ ] Record the **line number** of each key so error messages can point to it
-- [ ] Detect duplicate keys, which GROMACS treats as an error
+- [x] Read `key = value` lines and strip `;` comments
+- [x] Normalize keys: `-` and `_` are equivalent, and keys are case-insensitive (`tau-t` == `tau_t`)
+- [x] Handle values that hold several numbers (`tau_t = 0.1 0.1`, `ref_t = 300 300`)
+- [x] Record the **line number** of each key so error messages can point to it
+- [x] Detect duplicate keys, which GROMACS treats as an error
 - [ ] Collect a set of real `.mdp` test files (your own, tutorials, published SI files) in `tests/data/good/` and `tests/data/bad/`
 
 > You'll learn: parsing, test fixtures and edge cases. Keep it small: one function that returns a dict-like object.
 
 ## Phase 2: Core design (the most important phase)
 
-- [ ] A **`Finding`** class (dataclass): rule ID, severity (error / warning / info), message, file, line, suggested fix
-- [ ] A **`Rule`** interface: something that takes the parsed input and returns a list of `Finding`s
-- [ ] A **rule registry**, so new rules are picked up automatically (a decorator works well)
-- [ ] A rule ID scheme:
+- [x] A **`Finding`** class (dataclass): rule ID, severity (error / warning / info), message, file, line, suggested fix
+- [x] A **`Rule`** interface: something that takes the parsed input and returns a list of `Finding`s
+- [x] A **rule registry**, so new rules are picked up automatically (a decorator works well)
+- [x] A rule ID scheme:
   - `CL1xx`: timestep and constraints
   - `CL2xx`: cutoffs and long-range interactions
   - `CL3xx`: thermostat and barostat
@@ -52,50 +54,50 @@ CLI.** Ship that before adding anything else.
 
 ## Phase 3: Force-field profiles as data, not code
 
-- [ ] Define the profile format in YAML or TOML. Each requirement should carry a **literature/documentation citation**, because that citation is your credibility.
-- [ ] Write the first profiles:
-  - [ ] **CHARMM36(m):** rvdw 1.2, force-switch from 1.0, `DispCorr = no`, PME, h-bond constraints
-  - [ ] **AMBER ff14SB/ff19SB:** cutoff ≥ 0.8–1.0 nm, `DispCorr = EnerPres`, PME
-  - [ ] **OPLS-AA:** DispCorr, cutoffs
-  - [ ] **Martini 3:** reaction-field with ε_r = 15, cutoff 1.1, potential-shift, 20 fs timestep
-  - [ ] GROMOS (tricky: history of twin-range cutoffs and reaction-field), possibly later
-- [ ] The user chooses a profile with `--forcefield`. Auto-detection comes in Phase 9.
+- [x] Define the profile format in YAML or TOML. Each requirement should carry a **literature/documentation citation**, because that citation is your credibility.
+- [x] Write the first profiles:
+  - [x] **CHARMM36(m):** rvdw 1.2, force-switch from 1.0, `DispCorr = no`, PME, h-bond constraints
+  - [x] **AMBER ff14SB/ff19SB:** cutoff ≥ 0.8–1.0 nm, `DispCorr = EnerPres`, PME
+  - [x] **OPLS-AA:** DispCorr, cutoffs
+  - [x] **Martini 3:** reaction-field with ε_r = 15, cutoff 1.1, potential-shift, 20 fs timestep
+  - [x] GROMOS (tricky: history of twin-range cutoffs and reaction-field), possibly later
+- [x] The user chooses a profile with `--forcefield`. Auto-detection comes in Phase 9.
 
 ## Phase 4: First GROMACS rules (aim for about 10)
 
-- [ ] `dt > 1 fs` without `constraints = h-bonds`
-- [ ] `dt > 2 fs` without hydrogen mass repartitioning
-- [ ] Cutoffs and modifiers that don't match the chosen force field's profile
-- [ ] Wrong DispCorr for the chosen force field
-- [ ] Berendsen thermostat or barostat used in production
-- [ ] Parrinello-Rahman barostat without prior equilibration (suggest C-rescale)
-- [ ] `tc-grps` count not matching `tau_t` / `ref_t` counts
-- [ ] `tau_p` too small for the barostat
-- [ ] `gen_vel = yes` together with `continuation = yes`
-- [ ] Barostat present but `compressibility` missing
+- [x] `dt > 1 fs` without `constraints = h-bonds`
+- [x] `dt > 2 fs` without hydrogen mass repartitioning
+- [x] Cutoffs and modifiers that don't match the chosen force field's profile
+- [x] Wrong DispCorr for the chosen force field
+- [x] Berendsen thermostat or barostat used in production
+- [x] Parrinello-Rahman barostat without prior equilibration (suggest C-rescale)
+- [x] `tc-grps` count not matching `tau_t` / `ref_t` counts
+- [x] `tau_p` too small for the barostat
+- [x] `gen_vel = yes` together with `continuation = yes`
+- [x] Barostat present but `compressibility` missing
 - [ ] Integration test: run `gmx grompp` on every file in `tests/data/good/` and check that it passes, and that CactusLint reports no findings for them
 
 > Write the tests first: one input that triggers the rule and one that doesn't.
 
 ## Phase 5: CLI and CI integration → **v0.1 release (MVP)**
 
-- [ ] `cactuslint check FILE... --forcefield NAME`, using `argparse` or `typer`
-- [ ] Exit codes: 0 = clean, 1 = errors found, 2 = usage error
+- [x] `cactuslint check FILE... --forcefield NAME`, using `argparse` or `typer`
+- [x] Exit codes: 0 = clean, 1 = errors found, 2 = usage error
 - [ ] Output formats: readable text, `--format json`, and `--format sarif` (SARIF makes findings appear inline in GitHub pull requests)
-- [ ] Inline suppression comments, e.g. `; cactuslint: disable=CL301`
-- [ ] Configuration in `pyproject.toml` / `cactuslint.toml` (default force field, ignored rules)
-- [ ] `cactuslint rules`, which lists all rules with explanations
+- [x] Inline suppression comments, e.g. `; cactuslint: disable=CL301`
+- [x] Configuration in `pyproject.toml` / `cactuslint.toml` (default force field, ignored rules)
+- [x] `cactuslint rules`, which lists all rules with explanations
 - [ ] Publish to PyPI and tag v0.1.0
 
 ## Phase 6: Alchemical / free-energy checks (GROMACS)
 
-- [ ] All lambda vectors have the same length
-- [ ] `sc-alpha = 0` while decoupling van der Waals interactions (endpoint catastrophe)
-- [ ] Unusual `sc-power` / `sc-r-power` / `sc-sigma` values
-- [ ] `couple-moltype` set but `couple-lambda0/1` or `couple-intramol` inconsistent
-- [ ] `calc-lambda-neighbors` not set to -1 when MBAR is intended
+- [x] All lambda vectors have the same length
+- [x] `sc-alpha = 0` while decoupling van der Waals interactions (endpoint catastrophe)
+- [x] Unusual `sc-power` / `sc-r-power` / `sc-sigma` values
+- [x] `couple-moltype` set but `couple-lambda0/1` or `couple-intramol` inconsistent
+- [x] `calc-lambda-neighbors` not set to -1 when MBAR is intended
 - [ ] `nstdhdl` vs `nstcalcenergy` consistency
-- [ ] Electrostatics turned off before van der Waals in the lambda schedule
+- [x] Electrostatics turned off before van der Waals in the lambda schedule
 
 ## Phase 7: AMBER (`mdin`)
 
@@ -114,10 +116,10 @@ CLI.** Ship that before adding anything else.
 
 ## Phase 9: Smarter checks
 
-- [ ] Auto-detect the force field from the `.top` file (`#include "charmm36.ff/forcefield.itp"`)
-- [ ] Rules that look at several files together (`.mdp` + `.top` + `.gro`/`.pdb`)
-- [ ] Recognize protocol stages (minimization / NVT / NPT / production) and relax rules per stage
-- [ ] Version awareness: a warning about something deprecated only applies from the version that deprecated it
+- [x] Auto-detect the force field from the `.top` file (`#include "charmm36.ff/forcefield.itp"`)
+- [x] Rules that look at several files together (`.mdp` + `.top` + `.gro`/`.pdb`)
+- [x] Recognize protocol stages (minimization / NVT / NPT / production) and relax rules per stage
+- [x] Version awareness: a warning about something deprecated only applies from the version that deprecated it
 
 ## Phase 10: Documentation and adoption
 
