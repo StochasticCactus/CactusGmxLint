@@ -359,6 +359,8 @@ init-lambda-weights             reals   -
 freezegrps                      groups  -
 freezedim                       yn      -
 cos-acceleration                real    0
+acc-grps                        groups  -
+accelerate                      reals   -
 deform                          reals   0,0,0,0,0,0  -      count=6
 
 @ Electric fields
@@ -367,6 +369,7 @@ electric-field-y                reals   -           -       count=4
 electric-field-z                reals   -           -       count=4
 
 @ QM/MM
+QMMM                            yesno   no
 QMMM-grps                       groups  -
 qmmm-cp2k-active                truefalse false     -       since=2022
 qmmm-cp2k-qmgroup               groups  -           -       since=2022
@@ -467,6 +470,7 @@ OBSOLETE: dict[str, str] = {
     "sa-surface-tension": "sa-surface-tension",
     "ns-type": "ns-type",
     "implicit-solvent": "implicit-solvent",
+    "Shake-SOR": "Shake-SOR",
 }
 
 # Old names grompp silently translates to the new name.
@@ -490,13 +494,7 @@ def _removed(names: str, version: str, hint: str) -> None:
 
 
 _removed(
-    "acc-grps accelerate",
-    "2022",
-    "Constant-acceleration groups were removed. For non-equilibrium flow use cos-acceleration "
-    "or the pull code.",
-)
-_removed(
-    "QMMM QMMMscheme QMmethod QMbasis QMcharge QMmult CASorbitals CASelectrons SAon SAoff "
+    "QMMMscheme QMmethod QMbasis QMcharge QMmult CASorbitals CASelectrons SAon SAoff "
     "SAsteps MMChargeScaleFactor bOPT bTS SH",
     "2022",
     "The old QM/MM interface was removed. Use the CP2K interface (qmmm-cp2k-*) instead.",

@@ -31,7 +31,8 @@ define("CL006", "obsolete-option", "Obsolete option that grompp ignores", N,
 define("CL007", "renamed-option", "Old name of an option", N,
        "grompp silently translates this old name to the new one. It works, but the new name is clearer.")
 define("CL008", "removed-option", "Option removed from GROMACS", E,
-       "This option no longer exists in your GROMACS version: grompp complains and it has no effect.")
+       "This option no longer exists in your GROMACS version: grompp complains and it has no effect. "
+       "Only reported when the GROMACS version you check against is at least the version that removed it.")
 define("CL009", "too-new", "Option or value needs a newer GROMACS", E,
        "The option or value was added in a later GROMACS release than the one you are using.")
 define("CL010", "malformed-line", "Line is not 'key = value'", E,
@@ -79,7 +80,15 @@ def check_syntax(ctx):
             continue
         if e.norm in schema.REMOVED:
             name, version, hint = schema.REMOVED[e.norm]
+            removed_in = gromacs.parse_version(version)
+            if ctx.run.gmx_known and removed_in and ctx.gmx < removed_in:
+                continue  # still valid in the GROMACS version being checked
             out.append(ctx.finding("CL008", f"'{e.key}' was removed in GROMACS {version}.", line=e.line, hint=hint))
+            continue
+        if e.norm == "qmmm" and norm(e.value) not in ("", "no") and ctx.gmx >= (2022, 0):
+            out.append(ctx.finding("CL008", f"{e.key} = {e.value}: the old QM/MM interface was removed in GROMACS 2022 "
+                                   "(grompp: 'no longer supported').", line=e.line,
+                                   hint="Use the CP2K interface (qmmm-cp2k-active = true) instead. QMMM = no is fine."))
             continue
         found = schema.lookup(e.key)
         if found is None:

@@ -142,7 +142,7 @@ to that line (or `; cactuslint: disable-file=CL216` anywhere for the whole file)
 
 ## What it checks
 
-146 rules; the full list is in [docs/rules.md](docs/rules.md). Highlights:
+152 rules; the full list is in [docs/rules.md](docs/rules.md). Highlights:
 
 - **MDP syntax**: typos with suggestions (`vdw-modifer` → `vdw-modifier`), duplicates, invalid values, `nsteps = 5e6`, obsolete, renamed and removed options, options too new for your GROMACS.
 - **Force fields** (CHARMM36m, AMBER, OPLS-AA/M, Martini 3, GROMOS), each requirement with a literature citation: cut-offs, force-switch, DispCorr, electrostatics, epsilon-r, constraints, time step.

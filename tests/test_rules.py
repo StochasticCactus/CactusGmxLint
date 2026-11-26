@@ -77,9 +77,16 @@ def test_no_trajectory(lint):
 # ---- coupling ------------------------------------------------------------------
 
 def test_berendsen_production_vs_equilibration(lint):
+    # GROMACS 2021+: grompp warns about Berendsen in every run, so it needs -maxwarn
     _, f = lint(sub(GOOD_CHARMM, "tcoupl = v-rescale", "tcoupl = berendsen"), forcefield="charmm36m")
-    assert by_rule(f, "CL301")[0].severity is S
+    assert by_rule(f, "CL301")[0].severity is E
     _, f = lint(sub(GOOD_CHARMM, "tcoupl = v-rescale", "tcoupl = berendsen"), name="nvt.mdp", forcefield="charmm36m")
+    assert by_rule(f, "CL301")[0].severity is E
+    # older GROMACS: silent error in production, warning in equilibration
+    _, f = lint(sub(GOOD_CHARMM, "tcoupl = v-rescale", "tcoupl = berendsen"), forcefield="charmm36m", gmx_version="2020")
+    assert by_rule(f, "CL301")[0].severity is S
+    _, f = lint(sub(GOOD_CHARMM, "tcoupl = v-rescale", "tcoupl = berendsen"), name="nvt.mdp", forcefield="charmm36m",
+                gmx_version="2020")
     assert by_rule(f, "CL301")[0].severity is W
 
 

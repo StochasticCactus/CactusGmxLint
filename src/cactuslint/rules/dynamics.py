@@ -30,8 +30,8 @@ define("CL106", "minimizer-settings", "Settings ignored or not allowed during mi
        "Conjugate gradients and L-BFGS cannot handle constraints.")
 define("CL107", "nsteps", "Number of steps looks wrong", W,
        "nsteps = 0 does nothing; nsteps = -1 runs until you stop it.")
-define("CL108", "gen-vel-continuation", "gen-vel = yes together with continuation = yes", W,
-       "Generating new velocities contradicts continuing a previous run (grompp warns). "
+define("CL108", "gen-vel-continuation", "gen-vel = yes together with continuation = yes", E,
+       "Generating new velocities contradicts continuing a previous run; grompp (2022 and later) stops with an error. "
        "Use gen-vel = yes, continuation = no for the first run after minimization, "
        "and gen-vel = no, continuation = yes when continuing.")
 define("CL109", "gen-temp", "gen-temp differs from ref-t", W,
@@ -45,15 +45,22 @@ define("CL111", "mttk", "MTTK barostat restrictions", E,
 define("CL112", "andersen", "Andersen thermostat restrictions", E,
        "Andersen thermostats only work with md-vv / md-vv-avek; plain andersen cannot be used with constraints "
        "(use andersen-massive).")
-define("CL113", "angular-comm", "Removing rotation in a periodic system", W,
+define("CL113", "angular-comm", "Removing rotation in a periodic system", E,
        "comm-mode = angular removes overall rotation, which is not meaningful with periodic boundary "
-       "conditions and can cause artifacts (grompp warns).")
+       "conditions and can cause artifacts. grompp warns, so it needs -maxwarn.")
 define("CL114", "no-trajectory", "Production run saves no trajectory", W,
        "Neither nstxout-compressed nor nstxout is set, so the run writes no coordinates you can analyze.")
 define("CL115", "output-size", "Trajectory output will be very large", W,
        "Estimated from the number of atoms, the output frequency and the run length.")
 define("CL116", "no-energy-output", "No energy output", N,
        "nstenergy = 0 means no .edr energies; you cannot check temperature, pressure or density afterwards.")
+define("CL117", "no-comm-removal", "No center-of-mass motion removal", E,
+       "With comm-mode = none, rounding errors build up kinetic energy in the center-of-mass motion. grompp warns "
+       "(so it needs -maxwarn) for md runs longer than 10 steps, unless something fixes the absolute position "
+       "(position restraints, freeze groups) or the integrator is sd/bd.")
+define("CL118", "energy-intervals", "Energy output intervals are not multiples of nstcalcenergy", E,
+       "grompp first lowers nstcalcenergy to nstenergy (and nstdhdl) when those are smaller, then requires "
+       "nstenergy and nstdhdl to be multiples of it. Otherwise it warns and changes them (so it needs -maxwarn).")
 
 
 @rule("CL101", "dt-without-constraints", "Time step > 1 fs without constraints", E)
@@ -142,7 +149,9 @@ def check_dynamics(ctx):
     # velocities
     if ctx.dynamics:
         if m.yes("gen-vel") and m.yes("continuation"):
-            out.append(ctx.finding("CL108", "gen-vel = yes and continuation = yes contradict each other.", key="continuation",
+            out.append(ctx.finding("CL108", "gen-vel = yes and continuation = yes contradict each other"
+                                   + (" (grompp stops)." if ctx.gmx >= (2022, 0) else "."), key="continuation",
+                                   severity=E if ctx.gmx >= (2022, 0) else W,
                                    hint="First run after minimization: gen-vel = yes, continuation = no. Continuing: gen-vel = no, continuation = yes."))
         if m.yes("gen-vel") and (m.enum("tcoupl") != "no" or integ in ("sd", "bd")):
             ref = m.reals("ref-t") or []
@@ -176,8 +185,11 @@ def check_dynamics(ctx):
                                    fixes=(ctx.fix("tcoupl", "andersen-massive"),)))
 
     if m.enum("comm-mode") == "angular" and m.enum("pbc") != "no":
-        out.append(ctx.finding("CL113", f"comm-mode = angular with pbc = {m.enum('pbc')}.", key="comm-mode",
-                               fixes=(ctx.fix("comm-mode", "linear"),)))
+        out.append(ctx.finding("CL113", f"comm-mode = angular with pbc = {m.enum('pbc')}: grompp warns, so it needs -maxwarn.",
+                               key="comm-mode", fixes=(ctx.fix("comm-mode", "linear"),)))
+    out.extend(_comm_none(ctx))
+    out.extend(_energy_intervals(ctx))
+    out.extend(_dimension_counts(ctx))
 
     # Output
     if ctx.dynamics and ctx.production:
@@ -262,3 +274,60 @@ def output_estimate(ctx) -> dict | None:
         "xtc_frames": xtc_frames,
         "detail": ", ".join(parts) + f", {natoms:,} atoms",
     }
+
+
+def _comm_none(ctx):
+    """grompp warns about comm-mode = none unless there is an absolute reference."""
+    m = ctx.mdp
+    if m.enum("comm-mode") != "none" or ctx.integrator not in ("md", "md-vv", "md-vv-avek"):
+        return []
+    nsteps = m.int("nsteps")
+    if nsteps is None or nsteps <= 10:
+        return []
+    if ctx.posres_defined or m.is_set("freezegrps"):
+        return []
+    return [ctx.finding("CL117", "comm-mode = none: center-of-mass motion is never removed. grompp warns, so it needs -maxwarn.",
+                        key="comm-mode", fixes=(ctx.fix("comm-mode", "linear"),))]
+
+
+def _energy_intervals(ctx):
+    """Mirror grompp's nstcalcenergy / nstenergy / nstdhdl adjustment."""
+    m = ctx.mdp
+    if not ctx.dynamics:
+        return []
+    calc = m.int("nstcalcenergy")
+    if calc is None or calc <= 0:
+        return []
+    nstenergy = m.int("nstenergy") or 0
+    fep = m.enum("free-energy") not in ("", "no")
+    nstdhdl = (m.int("nstdhdl") or 0) if fep else 0
+    smaller = [n for n in (nstenergy, nstdhdl) if 0 < n < calc]
+    if smaller:
+        calc = min(n for n in (nstenergy, nstdhdl) if n > 0)  # grompp: "Setting nstcalcenergy equal to ..."
+    out = []
+    for key, value in (("nstdhdl", nstdhdl), ("nstenergy", nstenergy)):
+        if value > 0 and value % calc != 0:
+            fixed = (value // calc + 1) * calc
+            out.append(ctx.finding(
+                "CL118",
+                f"{ctx.k(key)} = {value} is not a multiple of nstcalcenergy ({calc}): grompp warns and changes it to {fixed}.",
+                key=key if m.is_set(key) else "nstcalcenergy", fixes=(ctx.fix(key, str(fixed)),)))
+    return out
+
+
+def _dimension_counts(ctx):
+    """freezedim needs 3 Y/N per freeze group, accelerate 3 numbers per acceleration group (grompp stops otherwise)."""
+    m = ctx.mdp
+    out = []
+    for groups_key, values_key in (("freezegrps", "freezedim"), ("acc-grps", "accelerate")):
+        groups = m.words(groups_key) if m.is_set(groups_key) else []
+        values = m.words(values_key) if m.is_set(values_key) else []
+        if not groups and not values:
+            continue
+        if len(values) != 3 * len(groups):
+            out.append(ctx.finding(
+                "CL005",
+                f"{ctx.k(values_key)} needs 3 values per group in {ctx.k(groups_key)} ({len(groups)} group(s) → "
+                f"{3 * len(groups)} values), found {len(values)}.",
+                key=values_key if m.is_set(values_key) else groups_key))
+    return out

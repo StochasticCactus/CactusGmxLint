@@ -16,7 +16,7 @@ Levels: **NOTE** (pay attention) · **WARNING** (potential error) · **ERROR** (
 | `CL005` | `value-count` | ERROR | **Wrong number of values.** Some options need an exact number of values (pull-coord1-dim needs 3, deform needs 6, ...). |
 | `CL006` | `obsolete-option` | NOTE | **Obsolete option that grompp ignores.** GROMACS still recognizes the name but ignores it, so it has no effect. Remove it to avoid confusion. |
 | `CL007` | `renamed-option` | NOTE | **Old name of an option.** grompp silently translates this old name to the new one. It works, but the new name is clearer. |
-| `CL008` | `removed-option` | ERROR | **Option removed from GROMACS.** This option no longer exists in your GROMACS version: grompp complains and it has no effect. |
+| `CL008` | `removed-option` | ERROR | **Option removed from GROMACS.** This option no longer exists in your GROMACS version: grompp complains and it has no effect. Only reported when the GROMACS version you check against is at least the version that removed it. |
 | `CL009` | `too-new` | ERROR | **Option or value needs a newer GROMACS.** The option or value was added in a later GROMACS release than the one you are using. |
 | `CL010` | `malformed-line` | ERROR | **Line is not 'key = value'.** Every non-comment line in an .mdp file must look like 'key = value'. |
 
@@ -31,15 +31,17 @@ Levels: **NOTE** (pay attention) · **WARNING** (potential error) · **ERROR** (
 | `CL105` | `sd-friction` | WARNING | **Strong friction with the sd integrator.** For sd, tau-t is the inverse friction. A small tau-t means strong friction, which slows down diffusion and conformational changes (kinetics become wrong). The GROMACS manual suggests about 2 ps. |
 | `CL106` | `minimizer-settings` | NOTE | **Settings ignored or not allowed during minimization.** Energy minimization ignores thermostats, barostats and velocity generation. Conjugate gradients and L-BFGS cannot handle constraints. |
 | `CL107` | `nsteps` | WARNING | **Number of steps looks wrong.** nsteps = 0 does nothing; nsteps = -1 runs until you stop it. |
-| `CL108` | `gen-vel-continuation` | WARNING | **gen-vel = yes together with continuation = yes.** Generating new velocities contradicts continuing a previous run (grompp warns). Use gen-vel = yes, continuation = no for the first run after minimization, and gen-vel = no, continuation = yes when continuing. |
+| `CL108` | `gen-vel-continuation` | ERROR | **gen-vel = yes together with continuation = yes.** Generating new velocities contradicts continuing a previous run; grompp (2022 and later) stops with an error. Use gen-vel = yes, continuation = no for the first run after minimization, and gen-vel = no, continuation = yes when continuing. |
 | `CL109` | `gen-temp` | WARNING | **gen-temp differs from ref-t.** New velocities are drawn at gen-temp. If that differs from the thermostat temperature the system starts too hot or too cold. |
 | `CL110` | `fixed-seed` | NOTE | **Fixed random seed.** With a fixed gen-seed or ld-seed every copy of this run gets identical random numbers. Use -1 for independent replicas (GROMACS picks a random seed). |
 | `CL111` | `mttk` | ERROR | **MTTK barostat restrictions.** MTTK pressure coupling only works with the md-vv / md-vv-avek integrators and without constraints. |
 | `CL112` | `andersen` | ERROR | **Andersen thermostat restrictions.** Andersen thermostats only work with md-vv / md-vv-avek; plain andersen cannot be used with constraints (use andersen-massive). |
-| `CL113` | `angular-comm` | WARNING | **Removing rotation in a periodic system.** comm-mode = angular removes overall rotation, which is not meaningful with periodic boundary conditions and can cause artifacts (grompp warns). |
+| `CL113` | `angular-comm` | ERROR | **Removing rotation in a periodic system.** comm-mode = angular removes overall rotation, which is not meaningful with periodic boundary conditions and can cause artifacts. grompp warns, so it needs -maxwarn. |
 | `CL114` | `no-trajectory` | WARNING | **Production run saves no trajectory.** Neither nstxout-compressed nor nstxout is set, so the run writes no coordinates you can analyze. |
 | `CL115` | `output-size` | WARNING | **Trajectory output will be very large.** Estimated from the number of atoms, the output frequency and the run length. |
 | `CL116` | `no-energy-output` | NOTE | **No energy output.** nstenergy = 0 means no .edr energies; you cannot check temperature, pressure or density afterwards. |
+| `CL117` | `no-comm-removal` | ERROR | **No center-of-mass motion removal.** With comm-mode = none, rounding errors build up kinetic energy in the center-of-mass motion. grompp warns (so it needs -maxwarn) for md runs longer than 10 steps, unless something fixes the absolute position (position restraints, freeze groups) or the integrator is sd/bd. |
+| `CL118` | `energy-intervals` | ERROR | **Energy output intervals are not multiples of nstcalcenergy.** grompp first lowers nstcalcenergy to nstenergy (and nstdhdl) when those are smaller, then requires nstenergy and nstdhdl to be multiples of it. Otherwise it warns and changes them (so it needs -maxwarn). |
 
 ## Cut-offs, electrostatics, force-field settings
 
@@ -49,7 +51,7 @@ Levels: **NOTE** (pay attention) · **WARNING** (potential error) · **ERROR** (
 | `CL202` | `rcoulomb-rvdw` | ERROR | **rcoulomb and rvdw not allowed together.** With the Verlet scheme rcoulomb must equal rvdw, except that rcoulomb may be larger with PME/Ewald. grompp stops otherwise. |
 | `CL203` | `switch-range` | ERROR | **Switching range is wrong.** With force-switch or potential-switch, the switch must start (rvdw-switch) before the cut-off (rvdw). |
 | `CL204` | `plain-cutoff-coulomb` | WARNING | **Plain cut-off electrostatics.** Truncating electrostatics without a long-range method causes artifacts (ordering of water, wrong ion distributions). Use PME for atomistic systems. |
-| `CL205` | `unsupported-verlet` | ERROR | **Interaction type not supported by the Verlet scheme.** The Verlet cut-off scheme only supports Cut-off, Reaction-field, PME and Ewald electrostatics, Cut-off and PME van der Waals, and modifiers set with coulomb-modifier / vdw-modifier. |
+| `CL205` | `unsupported-verlet` | ERROR | **Interaction type not supported by the Verlet scheme.** The Verlet cut-off scheme only supports Cut-off, Reaction-field, PME and Ewald electrostatics, Cut-off and PME van der Waals, and modifiers set with coulomb-modifier / vdw-modifier. vdwtype = switch / shift are the exception: grompp quietly replaces them with vdwtype = cut-off and vdw-modifier = potential-switch / force-switch, so they are only a note. |
 | `CL206` | `epsilon-r` | SILENT ERROR | **Screened electrostatics in an atomistic simulation.** epsilon-r scales down every Coulomb interaction. Atomistic force fields with explicit water need epsilon-r = 1. |
 | `CL207` | `fourier-spacing` | WARNING | **PME grid is coarse.** fourierspacing above ~0.16 nm makes PME electrostatics noticeably less accurate (default 0.12 nm). |
 | `CL208` | `verlet-buffer` | ERROR | **Manual Verlet buffer is too small.** With verlet-buffer-tolerance = -1, rlist must be at least the largest cut-off. |
@@ -67,16 +69,18 @@ Levels: **NOTE** (pay attention) · **WARNING** (potential error) · **ERROR** (
 | `CL221` | `ff-timestep` | WARNING | **Time step unusual for the force field.** See the force-field profile. |
 | `CL222` | `box-too-small` | ERROR | **Box is too small for the cut-off.** The cut-off must be shorter than half the shortest box vector (and the smallest box height); otherwise an atom interacts with two copies of the same neighbour. grompp stops. |
 | `CL223` | `periodic-image` | WARNING | **Protein is close to its own periodic image.** If the protein comes within one cut-off of its periodic copy it interacts with itself, which is an artifact. Measured on the starting structure; the protein can rotate later, so leave margin. |
+| `CL224` | `pbc-verlet` | ERROR | **Periodic boundary conditions not supported by the Verlet scheme.** The Verlet scheme needs full periodic boundary conditions (pbc = xyz), or pbc = xy with two walls (nwall = 2). grompp stops otherwise. For a non-periodic system use a large box with pbc = xyz. |
+| `CL225` | `nstlist-verlet` | ERROR | **nstlist must be positive with the Verlet scheme.** With the Verlet scheme the pair list is rebuilt every nstlist steps; nstlist = 0 or negative is refused by grompp. The value has no effect on accuracy (the buffer is set automatically), so 10 is a safe choice. |
 
 ## Temperature and pressure coupling
 
 | Rule | Name | Usual level | What it checks |
 |---|---|---|---|
 | `CL301` | `berendsen-thermostat` | WARNING | **Berendsen thermostat.**  |
-| `CL302` | `berendsen-barostat` | NOTE | **Berendsen barostat.** Berendsen pressure coupling gives wrong volume fluctuations. Fine to reach the right density during equilibration, but wrong for production; C-rescale (GROMACS 2021+) is correct and just as robust. |
+| `CL302` | `berendsen-barostat` | ERROR | **Berendsen barostat.** Berendsen pressure coupling gives wrong volume fluctuations. C-rescale (GROMACS 2021+) is correct and just as robust. Since GROMACS 2021 grompp warns about it in every run (so it needs -maxwarn): error. Older GROMACS: silent error in production, note during equilibration. |
 | `CL303` | `parrinello-rahman-equilibration` | WARNING | **Parrinello-Rahman far from equilibrium.** Parrinello-Rahman oscillates or crashes when the starting box is far from equilibrium (e.g. right after generating velocities). Use C-rescale for equilibration (or for everything). |
 | `CL304` | `tc-grps-count` | ERROR | **tc-grps, tau-t and ref-t don't match.** There must be one tau-t and one ref-t value per temperature-coupling group; grompp stops otherwise. |
-| `CL305` | `coupling-steps` | WARNING | **Coupling time too short for the coupling interval.** grompp warns when tau-t or tau-p is not at least 5× (first-order coupling) or 20× (Nose-Hoover, Parrinello-Rahman, MTTK) nsttcouple/nstpcouple × dt. |
+| `CL305` | `coupling-steps` | ERROR | **Coupling time too short for the coupling interval.** grompp warns (so it needs -maxwarn) when tau-t or tau-p is shorter than N × nsttcouple/nstpcouple × dt, with N = 5 for the Berendsen thermostat, 10 for the Berendsen and C-rescale barostats and 20 for Nose-Hoover, Parrinello-Rahman and MTTK (v-rescale has no limit). Up to GROMACS 2022 an unset nsttcouple/nstpcouple means 10; newer versions choose it from tau. tau-p must also be > 0. |
 | `CL306` | `barostat-values` | ERROR | **Barostat values missing.** Pressure coupling needs ref-p and compressibility; grompp stops without them. |
 | `CL307` | `barostat-value-count` | ERROR | **Wrong number of ref-p / compressibility values.** isotropic: 1 value; semiisotropic: 2 (xy, z); anisotropic: 6; surface-tension: 2. |
 | `CL308` | `tau-p-small` | WARNING | **tau-p is short for Parrinello-Rahman.** Parrinello-Rahman with tau-p below about 1 ps tends to oscillate and can crash; 2–5 ps is common (GROMACS default 5). |
@@ -84,12 +88,13 @@ Levels: **NOTE** (pay attention) · **WARNING** (potential error) · **ERROR** (
 | `CL310` | `ref-t-differs` | NOTE | **Groups coupled to different temperatures.** Your tc-grps have different ref-t values. Usually all groups should share one temperature. |
 | `CL311` | `small-tc-group` | WARNING | **Small temperature-coupling group.** Coupling a small group (ions, a ligand) separately gives large temperature fluctuations and poor statistics. Couple it together with the solvent or the solute. |
 | `CL312` | `no-thermostat` | NOTE | **No thermostat.** Without a thermostat the run is NVE (or NPH with a barostat). |
-| `CL313` | `posres-refcoord` | WARNING | **Position restraints with pressure coupling need refcoord-scaling.** With absolute position restraints and a barostat, the restraint reference does not scale with the box, which gives artifacts (grompp warns). Set refcoord-scaling = com. |
+| `CL313` | `posres-refcoord` | ERROR | **Position restraints with pressure coupling need refcoord-scaling.** With absolute position restraints and a barostat, the restraint reference does not scale with the box, which gives artifacts (grompp warns). Set refcoord-scaling = com. |
 | `CL314` | `nose-hoover-equilibration` | NOTE | **Nose-Hoover far from equilibrium.** Nose-Hoover produces slow, large temperature oscillations when the system starts far from the target. Use v-rescale for equilibration. |
 | `CL315` | `annealing-counts` | ERROR | **Simulated annealing values don't match.** annealing needs one entry per tc-grps group, and annealing-time / annealing-temp need sum(annealing-npoints) values. |
-| `CL316` | `temperature-pressure-typo` | WARNING | **Unusual temperature or pressure.** A ref-t far outside 250–400 K or a ref-p far from 1 bar is often a typo (e.g. 3100 instead of 310). |
+| `CL316` | `temperature-pressure-typo` | WARNING | **Unusual temperature or pressure.** A ref-t far outside 250–400 K or a ref-p far from 1 bar is often a typo (e.g. 3100 instead of 310). A negative ref-t is an error (grompp stops); ref-t = 0 is accepted but cools the system to 0 K. |
 | `CL317` | `tau-t-small` | WARNING | **Very short tau-t.** tau-t below 0.01 ps couples the temperature almost instantly and disturbs the dynamics. |
 | `CL318` | `stage-name-mismatch` | WARNING | **File name and settings disagree.** The file name says one thing (nvt, npt, em) and the settings say another. Did you edit the wrong copy? |
+| `CL319` | `uncoupled-tc-group` | ERROR | **A temperature-coupling group is not coupled.** A negative tau-t switches temperature coupling off for that group. grompp warns that it assumes such groups are at 0 K when sizing the Verlet buffer, so it needs -maxwarn, and the buffer may be too small. |
 
 ## Free energy (FEP/TI)
 
@@ -166,7 +171,7 @@ Levels: **NOTE** (pay attention) · **WARNING** (potential error) · **ERROR** (
 | `CL807` | `non-integer-charge` | WARNING | **Non-integer charge.** A molecule's charges should add up to a whole number. A fractional total usually means broken or mismatched parameters (wrong ligand file, a deleted atom, a renamed residue). |
 | `CL808` | `net-charge` | NOTE | **System is not neutral.** With PME a net charge is compensated by a uniform background charge. That's often fine, but it can cause artifacts; most protocols add counter-ions. |
 | `CL809` | `forcefield-mismatch` | SILENT ERROR | **The force field you named doesn't match the topology.** CactusLint checked your .mdp against one force field, but the topology was built with another. Either --ff is wrong or the topology includes the wrong force field. |
-| `CL810` | `posres-no-effect` | WARNING | **define -DPOSRES has no effect.** The .mdp defines a position-restraint macro, but no #ifdef in the topology uses it, so nothing is restrained. |
+| `CL810` | `posres-no-effect` | ERROR | **define -DPOSRES has no effect.** The .mdp defines a position-restraint macro, but no #ifdef in the topology uses it, so nothing is restrained. Since GROMACS 2022 grompp warns about unused -D macros, so it needs -maxwarn. |
 | `CL811` | `posres-production` | WARNING | **Position restraints in production.** Production runs normally have no position restraints. Check the define line. |
 | `CL812` | `posres-index` | ERROR | **Position restraint refers to a non-existent atom.** [ position_restraints ] atom numbers count from 1 inside each molecule type. A number larger than the molecule usually means the restraint file was made for the whole system or another molecule. |
 | `CL813` | `directive-order` | ERROR | **Topology sections are in the wrong order.** [ defaults ] comes first, then all parameter sections ([ atomtypes ] ...), then molecule types, then [ system ] and [ molecules ]. |
@@ -177,8 +182,9 @@ Levels: **NOTE** (pay attention) · **WARNING** (potential error) · **ERROR** (
 | `CL818` | `water-model` | WARNING | **Water model does not fit the force field.** Force fields are developed with a specific water model (ff19SB: OPC; CHARMM: CHARMM TIP3P; GROMOS: SPC). |
 | `CL819` | `structure-file` | ERROR | **Problem in the structure file.** The coordinate file could not be read cleanly. |
 | `CL820` | `energygrps` | NOTE | **energygrps set.** Energy groups are not supported on GPUs: mdrun computes the non-bonded interactions on the CPU, which is much slower. Remove energygrps for production; compute group energies later with gmx mdrun -rerun. |
-| `CL821` | `topology-syntax` | WARNING | **Topology could not be read cleanly.** A line or directive in the topology is malformed. |
+| `CL821` | `topology-syntax` | WARNING | **Topology could not be read cleanly.** A line or directive in the topology is malformed. Text before the first [ directive ] of a file is ignored by grompp (force fields shipped with GROMACS start with a '*' banner), so that is only a note, and only for your own files. |
 | `CL822` | `index-file` | WARNING | **Problem in the index file.** The index file could not be read cleanly. |
+| `CL823` | `net-charge-ewald` | ERROR | **Net charge with Ewald electrostatics.** grompp warns (so it needs -maxwarn) when a system with a net charge (above 1e-4 e) uses PME or Ewald: the uniform neutralizing background can cause artifacts, e.g. ions moving into low-dielectric regions. Add counter-ions (gmx genion -neutral). |
 
 ## Pipelines (em → nvt → npt → md)
 

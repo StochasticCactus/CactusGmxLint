@@ -7,6 +7,9 @@ detecting membrane systems.
 
 from __future__ import annotations
 
+import functools
+from pathlib import Path
+
 PROTEIN = set(
     """
 ALA ARG ASN ASP CYS GLN GLU GLY HIS ILE LEU LYS MET PHE PRO SER THR TRP TYR VAL
@@ -84,3 +87,28 @@ def is_hydrogen(atom_name: str, mass: float | None) -> bool:
         return True
     # Exclude heavy atoms whose names start with H (e.g. Hg) by mass.
     return mass < 5.0
+
+
+@functools.lru_cache(maxsize=1)
+def installed_residuetypes() -> dict[str, str] | None:
+    """residuetypes.dat as grompp reads it (current folder first, then GMXLIB and the GROMACS share folder).
+
+    Returns upper-case residue name -> type ('Protein', 'DNA', 'RNA', 'Water', 'Ion', ...), or None if
+    no GROMACS installation is found.
+    """
+    from cactuslint import gromacs
+
+    for folder in [str(Path.cwd()), *gromacs.top_dirs()]:
+        path = Path(folder) / "residuetypes.dat"
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        table: dict[str, str] = {}
+        for line in text.splitlines():
+            cols = line.split()
+            if len(cols) >= 2 and not cols[0].startswith(("#", ";")):
+                table.setdefault(cols[0].upper(), cols[1])
+        if table:
+            return table
+    return None
